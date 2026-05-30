@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alliance Group — Dashboard ao Vivo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap');
+
+  :root {
+    --ink: #0d0f14;
+    --ink-2: #3a3d47;
+    --ink-3: #7c808e;
+    --paper: #f5f4f0;
+    --paper-2: #eceae4;
+    --paper-3: #e0ddd5;
+    --accent: #1a3a8f;
+    --accent-2: #2d5be3;
+    --danger: #c0341c;
+    --warn: #b05a0d;
+    --ok: #2a6b35;
+    --border: rgba(13,15,20,0.1);
+    --shadow: 0 1px 3px rgba(13,15,20,0.08), 0 4px 16px rgba(13,15,20,0.04);
+    --r: 6px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* ─── UPLOAD SCREEN ─── */
+  #upload-screen {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+    background: var(--paper);
+  }
+
+  .wordmark {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: .22em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 48px;
+  }
+
+  .upload-box {
+    width: 100%;
+    max-width: 560px;
+    border: 1.5px dashed var(--paper-3);
+    border-radius: 12px;
+    padding: 56px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    background: #fff;
+    position: relative;
+  }
+  .upload-box:hover, .upload-box.drag { border-color: var(--accent-2); background: #f0f4ff; }
+
+  .upload-icon {
+    width: 48px; height: 48px;
+    border-radius: 10px;
+    background: var(--paper-2);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 20px;
+    font-size: 22px;
+  }
+
+  .upload-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .upload-sub {
+    font-size: 12px;
+    color: var(--ink-3);
+    line-height: 1.6;
+  }
+
+  .upload-btn {
+    display: inline-block;
+    margin-top: 24px;
+    padding: 10px 24px;
+    background: var(--accent);
+    color: #fff;
+    border-radius: var(--r);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    letter-spacing: .04em;
+    transition: background .15s;
+  }
+  .upload-btn:hover { background: var(--accent-2); }
+
+  #fileInput { display: none; }
+
+  .upload-hint {
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  #upload-error {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--danger);
+    display: none;
+  }
+
+  .progress-bar-wrap {
+    margin-top: 20px;
+    height: 3px;
+    background: var(--paper-3);
+    border-radius: 2px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent-2);
+    width: 0%;
+    transition: width .3s;
+    animation: pulse-bar 1s infinite alternate;
+  }
+  @keyframes pulse-bar { from { opacity: .7 } to { opacity: 1 } }
+
+  /* ─── DASHBOARD ─── */
+  #dashboard { display: none; }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 28px;
+    border-bottom: 1px solid var(--border);
+    background: #fff;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .header-badge {
+    font-size: 10px;
+    padding: 2px 8px;
+    background: var(--paper-2);
+    border-radius: 999px;
+    color: var(--ink-3);
+    letter-spacing: .04em;
+  }
+
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .file-name {
+    font-size: 11px;
+    color: var(--ink-3);
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .last-update {
+    font-size: 10px;
+    color: var(--ok);
+    background: #eaf4ec;
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+  .reload-btn {
+    font-size: 11px;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    background: #fff;
+    color: var(--ink-2);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    transition: all .15s;
+  }
+  .reload-btn:hover { background: var(--paper-2); }
+
+  /* NAV */
+  nav {
+    display: flex;
+    gap: 4px;
+    padding: 14px 28px 0;
+    border-bottom: 1px solid var(--border);
+    background: #fff;
+    overflow-x: auto;
+  }
+  .nav-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 7px 14px;
+    border: none;
+    background: transparent;
+    color: var(--ink-3);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all .15s;
+    letter-spacing: .03em;
+  }
+  .nav-btn:hover { color: var(--ink); }
+  .nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
+
+  /* MAIN */
+  main { padding: 24px 28px; max-width: 1400px; margin: 0 auto; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* GRID */
+  .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+  @media (max-width: 900px) {
+    .g4 { grid-template-columns: repeat(2, 1fr); }
+    .g3 { grid-template-columns: repeat(2, 1fr); }
+    .g2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .g4, .g3 { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+    header { padding: 12px 16px; }
+    nav { padding: 10px 16px 0; }
+  }
+
+  /* CARDS */
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+
+  .metric-card {
+    background: var(--paper-2);
+    border-radius: var(--r);
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+  }
+
+  .m-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--ink-3);
+    margin-bottom: 6px;
+  }
+  .m-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .m-sub {
+    font-size: 10px;
+    color: var(--ink-3);
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  .m-value.red { color: var(--danger); }
+  .m-value.amber { color: var(--warn); }
+  .m-value.green { color: var(--ok); }
+
+  /* SECTION TITLE */
+  .sec-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin-bottom: 14px;
+  }
+
+  /* TABLE */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left;
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--ink-3);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    white-space: nowrap;
+  }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--paper-3); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--paper); }
+  .tr { cursor: default; }
+  .tr-right { text-align: right; }
+
+  /* BADGES */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .b-critical { background: #fce9e9; color: #a32d2d; }
+  .b-high { background: #fff1e0; color: #8a4a0a; }
+  .b-medium { background: #fff8dd; color: #7a5a00; }
+  .b-low { background: #eaf4ec; color: #2a6b35; }
+  .b-fat { background: #e6eeff; color: #1a3a8f; }
+  .b-prov { background: #f0eeff; color: #4a3eb0; }
+  .b-ok { background: #eaf4ec; color: #2a6b35; }
+  .b-warn { background: #fff1e0; color: #8a4a0a; }
+  .b-danger { background: #fce9e9; color: #a32d2d; }
+
+  .fund-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 500;
+  }
+  .f1 { background: #e6eeff; color: #1a3a8f; }
+  .f2 { background: #eaf4ec; color: #2a6b35; }
+  .f3 { background: #f0eeff; color: #4a3eb0; }
+  .f4 { background: #fff1e0; color: #8a4a0a; }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  select {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    outline: none;
+  }
+  select:focus { border-color: var(--accent-2); }
+
+  /* STATUS TABLE SUMMARY */
+  .summary-table td:first-child { font-weight: 500; }
+
+  /* CHART WRAP */
+  .chart-wrap { position: relative; }
+
+  /* LOADING OVERLAY */
+  #loadingOverlay {
+    position: fixed; inset: 0;
+    background: rgba(245,244,240,.9);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .loading-spinner {
+    width: 36px; height: 36px;
+    border: 2.5px solid var(--paper-3);
+    border-top-color: var(--accent-2);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 12px; color: var(--ink-3); }
+
+  /* SEPARATOR */
+  .sep { height: 1px; background: var(--border); margin: 16px 0; }
+
+  /* CANVAS */
+  canvas { display: block; }
+  .t-red { color: var(--danger); }
+  .t-amber { color: var(--warn); }
+  .t-green { color: var(--ok); }
+  .t-mono { font-family: 'DM Mono', monospace; }
+
+  /* ENTITY ROWS - cash */
+  .entity-sub { font-size: 10px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Lendo planilha…</div>
+</div>
+
+<!-- UPLOAD SCREEN -->
+<div id="upload-screen">
+  <div class="wordmark">Alliance Capital Management Group</div>
+
+  <div class="upload-box" id="dropZone" onclick="document.getElementById('fileInput').click()">
+    <div class="upload-icon">📊</div>
+    <div class="upload-title">Dashboard ao vivo</div>
+    <div class="upload-sub">
+      Carregue o arquivo<br>
+      <strong>Service_Providers_Workpaper_Controller_View_CM.xlsm</strong><br>
+      e o dashboard é atualizado automaticamente.
+    </div>
+    <button class="upload-btn" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">
+      Selecionar arquivo
+    </button>
+    <div class="upload-hint">Também aceita .xlsx — arraste e solte aqui</div>
+    <div class="progress-bar-wrap" id="progressBarWrap">
+      <div class="progress-bar-fill" id="progressBarFill"></div>
+    </div>
+    <div id="upload-error"></div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <header>
+    <div class="header-left">
+      <div class="logo">Alliance Group</div>
+      <div class="header-badge">Funds I – IV</div>
+    </div>
+    <div class="header-right">
+      <span class="file-name" id="headerFileName">—</span>
+      <span class="last-update" id="headerUpdate">—</span>
+      <button class="reload-btn" onclick="document.getElementById('fileInput').click()">↺ Novo arquivo</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="nav-btn active" onclick="showTab('overview')">Visão Geral</button>
+    <button class="nav-btn" onclick="showTab('ap')">Contas a Pagar</button>
+    <button class="nav-btn" onclick="showTab('cash')">Posição de Caixa</button>
+    <button class="nav-btn" onclick="showTab('vendors')">Fornecedores</button>
+  </nav>
+
+  <main>
+
+    <!-- ── OVERVIEW ── -->
+    <div class="tab-panel active" id="tab-overview">
+
+      <div class="g4" id="overview-cash-cards"></div>
+      <div class="g4" id="overview-ap-cards"></div>
+
+      <div class="g2">
+        <div class="card">
+          <div class="sec-title">Caixa vs. AP Faturado por fundo</div>
+          <div class="chart-wrap" style="height:220px">
+            <canvas id="chartCashVsAp"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="sec-title">AP por prioridade — todos os fundos</div>
+          <div class="chart-wrap" style="height:220px">
+            <canvas id="chartPriority"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">Resumo executivo</div>
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th>Fundo</th>
+              <th class="tr-right">Caixa atual</th>
+              <th class="tr-right">AP Faturado</th>
+              <th class="tr-right">Provisão 2026</th>
+              <th class="tr-right">Saldo projetado</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody id="overviewSummaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── AP ── -->
+    <div class="tab-panel" id="tab-ap">
+      <div class="filters">
+        <select id="apFundFilter" onchange="renderAP()">
+          <option value="all">Todos os fundos</option>
+          <option value="Fund I">Fund I</option>
+          <option value="Fund II">Fund II</option>
+          <option value="Fund III">Fund III</option>
+          <option value="Fund IV">Fund IV</option>
+        </select>
+        <select id="apStatusFilter" onchange="renderAP()">
+          <option value="all">Faturado + Provisão</option>
+          <option value="Faturado">Faturado</option>
+          <option value="Provisionado">Provisionado</option>
+        </select>
+        <select id="apPriorityFilter" onchange="renderAP()">
+          <option value="all">Todas as prioridades</option>
+          <option value="Critical">Crítico</option>
+          <option value="High">High</option>
+          <option value="Medium">Médio</option>
+          <option value="Low">Baixo</option>
+        </select>
+      </div>
+
+      <div class="g3" id="apSummaryCards" style="margin-bottom:16px"></div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="sec-title">Top fornecedores — valor em aberto</div>
+        <div class="chart-wrap" style="height:280px">
+          <canvas id="chartApVendor"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">Detalhamento de contas a pagar</div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Fundo</th>
+                <th>Entidade</th>
+                <th>Fornecedor</th>
+                <th>Status</th>
+                <th>Prioridade</th>
+                <th class="tr-right">Valor em aberto</th>
+                <th>Vencimento</th>
+              </tr>
+            </thead>
+            <tbody id="apTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CASH ── -->
+    <div class="tab-panel" id="tab-cash">
+      <div class="card">
+        <div class="sec-title">Posição de caixa — todas as entidades (conta GL 10010)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Fundo</th>
+              <th>Estrutura</th>
+              <th>Conta</th>
+              <th>Entidade</th>
+              <th class="tr-right">Saldo (USD)</th>
+            </tr>
+          </thead>
+          <tbody id="cashTableBody"></tbody>
+        </table>
+      </div>
+
+      <div style="margin-top:16px" class="g4" id="cashFundTotals"></div>
+    </div>
+
+    <!-- ── VENDORS ── -->
+    <div class="tab-panel" id="tab-vendors">
+      <div class="filters">
+        <select id="vendorFundFilter" onchange="renderVendors()">
+          <option value="all">Todos os fundos</option>
+          <option value="Fund I">Fund I</option>
+          <option value="Fund II">Fund II</option>
+          <option value="Fund III">Fund III</option>
+          <option value="Fund IV">Fund IV</option>
+        </select>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="sec-title">Ranking de fornecedores por valor total</div>
+        <div class="chart-wrap" style="height:320px">
+          <canvas id="chartVendorRanking"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sec-title">Tabela de fornecedores</div>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Fornecedor</th>
+                <th class="tr-right">Faturado</th>
+                <th class="tr-right">Provisão</th>
+                <th class="tr-right">Total</th>
+                <th>Prioridade</th>
+              </tr>
+            </thead>
+            <tbody id="vendorTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<input type="file" id="fileInput" accept=".xlsx,.xlsm,.xls">
+
+<script>
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let state = { cashRows: [], apRows: [], fileName: '', loadedAt: null };
+let charts = {};
+
+// ─── FILE INPUT / DRAG & DROP ────────────────────────────────────────────────
+const fileInput = document.getElementById('fileInput');
+const dropZone  = document.getElementById('dropZone');
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) processFile(e.target.files[0]);
+});
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag');
+  if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+
+// ─── PROCESS FILE ────────────────────────────────────────────────────────────
+function processFile(file) {
+  const errEl = document.getElementById('upload-error');
+  errEl.style.display = 'none';
+
+  const wrap = document.getElementById('progressBarWrap');
+  const bar  = document.getElementById('progressBarFill');
+  wrap.style.display = 'block';
+  bar.style.width = '20%';
+
+  document.getElementById('loadingOverlay').style.display = 'flex';
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    bar.style.width = '60%';
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array', cellDates: true });
+
+      bar.style.width = '80%';
+
+      // Parse Cash_Position sheet
+      const cashRows = parseCashPosition(wb);
+      // Parse Base_AP&Provision sheet
+      const apRows = parseAP(wb);
+
+      if (cashRows.length === 0 && apRows.length === 0) {
+        throw new Error('Não foi possível encontrar as abas "Cash_Position" ou "Base_AP&Provision" no arquivo.');
+      }
+
+      bar.style.width = '100%';
+      state.cashRows = cashRows;
+      state.apRows   = apRows;
+      state.fileName = file.name;
+      state.loadedAt = new Date();
+
+      setTimeout(() => {
+        document.getElementById('upload-screen').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'block';
+        document.getElementById('loadingOverlay').style.display = 'none';
+        wrap.style.display = 'none';
+        bar.style.width = '0%';
+        renderDashboard();
+      }, 300);
+
+    } catch(err) {
+      document.getElementById('loadingOverlay').style.display = 'none';
+      wrap.style.display = 'none';
+      bar.style.width = '0%';
+      errEl.textContent = '⚠ ' + err.message;
+      errEl.style.display = 'block';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ─── PARSE CASH_POSITION ────────────────────────────────────────────────────
+function parseCashPosition(wb) {
+  // Try name variants
+  const sheetName = wb.SheetNames.find(n => n.toLowerCase().replace(/[\s_]/g,'').includes('cashposition'))
+                 || wb.SheetNames.find(n => n.toLowerCase().includes('cash'));
+  if (!sheetName) return [];
+
+  const ws = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
+  // Expected cols: Master Fund, Structure Type, Account, Cash balance
+  return rows
+    .filter(r => r['Master Fund'] && r['Cash balance'] != null)
+    .map(r => ({
+      fund:      String(r['Master Fund'] || '').trim(),
+      structure: String(r['Structure Type'] || '').trim(),
+      account:   String(r['Account'] || '').trim(),
+      balance:   Number(r['Cash balance']) || 0,
+    }));
+}
+
+// ─── PARSE BASE_AP&PROVISION ────────────────────────────────────────────────
+function parseAP(wb) {
+  const sheetName = wb.SheetNames.find(n => n.toLowerCase().replace(/[\s&_]/g,'').includes('aprovision') || n.toLowerCase().replace(/[\s&_]/g,'').includes('baseprovision') || n.replace(/[\s&]/g,'').toLowerCase().includes('ap&provision') )
+                 || wb.SheetNames.find(n => n.toLowerCase().includes('ap') && n.toLowerCase().includes('provision'));
+  if (!sheetName) return [];
+
+  const ws = wb.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, { defval: null });
+
+  return rows
+    .filter(r => r['Master Fund'] && r['Company Name'] && r['Value (Amount)'] != null)
+    .map(r => {
+      const dueRaw = r['Due Date'];
+      let dueStr = '';
+      if (dueRaw) {
+        try {
+          const d = (dueRaw instanceof Date) ? dueRaw : new Date(Math.round((dueRaw - 25569) * 86400 * 1000));
+          dueStr = d.toLocaleDateString('pt-BR');
+        } catch(e) { dueStr = String(dueRaw); }
+      }
+      return {
+        fund:      String(r['Master Fund'] || '').trim(),
+        entity:    String(r['Entity'] || '').trim(),
+        vendor:    String(r['Company Name'] || '').trim(),
+        status:    String(r['Status'] || r['Status_Clean'] || '').trim(),
+        priority:  String(r['Priority'] || '').trim(),
+        amount:    Number(r['Open Amount'] != null ? r['Open Amount'] : r['Value (Amount)']) || 0,
+        due:       dueStr,
+        quarter:   String(r['Quarter'] || '').trim(),
+        bucket:    String(r['Bucket'] || '').trim(),
+      };
+    })
+    .filter(r => ['Fund I','Fund II','Fund III','Fund IV'].includes(r.fund));
+}
+
+// ─── FORMAT HELPERS ──────────────────────────────────────────────────────────
+function fmt(v, sign = false) {
+  const abs = Math.abs(v);
+  const str = abs.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  if (sign && v < 0) return '($' + str + ')';
+  if (sign && v >= 0) return '$' + str;
+  return (v < 0 ? '-$' : '$') + str;
+}
+
+function priorityBadge(p) {
+  const map = { Critical:'b-critical', High:'b-high', Medium:'b-medium', Low:'b-low' };
+  const cls = map[p] || 'b-low';
+  const label = { Critical:'Crítico', High:'High', Medium:'Médio', Low:'Baixo' }[p] || p;
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function statusBadge(s) {
+  return s === 'Faturado'
+    ? `<span class="badge b-fat">Faturado</span>`
+    : `<span class="badge b-prov">Provisionado</span>`;
+}
+
+function fundPill(f) {
+  const cls = { 'Fund I':'f1','Fund II':'f2','Fund III':'f3','Fund IV':'f4' }[f] || '';
+  return `<span class="fund-pill ${cls}">${f}</span>`;
+}
+
+// ─── COMPUTED AGGREGATES ─────────────────────────────────────────────────────
+function getCashByFund() {
+  const funds = ['Fund I','Fund II','Fund III','Fund IV'];
+  const result = {};
+  funds.forEach(f => {
+    const rows = state.cashRows.filter(r => r.fund === f);
+    result[f] = rows.reduce((s, r) => s + r.balance, 0);
+  });
+  return result;
+}
+
+function getAPByFund(status = null) {
+  const funds = ['Fund I','Fund II','Fund III','Fund IV'];
+  const result = {};
+  funds.forEach(f => {
+    const rows = state.apRows.filter(r => r.fund === f && (status ? r.status === status : true));
+    result[f] = rows.reduce((s, r) => s + r.amount, 0);
+  });
+  return result;
+}
+
+function getPriorityTotals() {
+  const prio = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+  state.apRows.forEach(r => {
+    if (prio[r.priority] !== undefined) prio[r.priority] += r.amount;
+  });
+  return prio;
+}
+
+function getVendorTotals(fundFilter = 'all') {
+  const rows = fundFilter === 'all' ? state.apRows : state.apRows.filter(r => r.fund === fundFilter);
+  const map = {};
+  rows.forEach(r => {
+    if (!map[r.vendor]) map[r.vendor] = { billed: 0, prov: 0, priority: r.priority };
+    if (r.status === 'Faturado') map[r.vendor].billed += r.amount;
+    else map[r.vendor].prov += r.amount;
+  });
+  return Object.entries(map)
+    .map(([name, v]) => ({ name, billed: v.billed, prov: v.prov, total: v.billed + v.prov, priority: v.priority }))
+    .sort((a, b) => b.total - a.total);
+}
+
+function fundStatus(cash, billed, prov) {
+  const avail = cash - billed - prov;
+  if (avail < 0 && billed > cash) return ['Crítico', 'b-danger'];
+  if (avail < 0) return ['Atenção', 'b-warn'];
+  return ['Saudável', 'b-ok'];
+}
+
+// ─── RENDER DASHBOARD ────────────────────────────────────────────────────────
+function renderDashboard() {
+  const now = state.loadedAt;
+  document.getElementById('headerFileName').textContent = state.fileName;
+  document.getElementById('headerUpdate').textContent =
+    'Atualizado às ' + now.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+
+  renderOverview();
+  renderAP();
+  renderCash();
+  renderVendors();
+}
+
+// ─── OVERVIEW ────────────────────────────────────────────────────────────────
+function renderOverview() {
+  const cashByFund   = getCashByFund();
+  const billedByFund = getAPByFund('Faturado');
+  const provByFund   = getAPByFund('Provisionado');
+  const funds = ['Fund I','Fund II','Fund III','Fund IV'];
+
+  // Cash cards
+  const cashCards = document.getElementById('overview-cash-cards');
+  cashCards.innerHTML = funds.map(f => {
+    const entities = state.cashRows.filter(r => r.fund === f);
+    const sub = entities.map(r => `${r.structure} ${fmt(r.balance)}`).join(' · ');
+    return `<div class="metric-card">
+      <div class="m-label">Caixa total — ${f}</div>
+      <div class="m-value">${fmt(cashByFund[f])}</div>
+      <div class="m-sub">${sub || '—'}</div>
+    </div>`;
+  }).join('');
+
+  // AP cards
+  const apCards = document.getElementById('overview-ap-cards');
+  apCards.innerHTML = funds.map(f => {
+    const b = billedByFund[f];
+    const vendors = [...new Set(
+      state.apRows.filter(r => r.fund === f && r.status === 'Faturado').map(r => r.vendor)
+    )].slice(0, 4).join(', ');
+    return `<div class="metric-card">
+      <div class="m-label">AP Faturado — ${f}</div>
+      <div class="m-value red">${fmt(-b, true)}</div>
+      <div class="m-sub">${vendors || '—'}</div>
+    </div>`;
+  }).join('');
+
+  // Summary table
+  const tbody = document.getElementById('overviewSummaryBody');
+  const pillCls = { 'Fund I':'f1','Fund II':'f2','Fund III':'f3','Fund IV':'f4' };
+  tbody.innerHTML = funds.map(f => {
+    const cash = cashByFund[f];
+    const billed = billedByFund[f];
+    const prov = provByFund[f];
+    const avail = cash - billed - prov;
+    const [statusLabel, statusCls] = fundStatus(cash, billed, prov);
+    return `<tr class="tr">
+      <td>${fundPill(f)}</td>
+      <td class="tr-right">${fmt(cash)}</td>
+      <td class="tr-right t-red">${fmt(-billed, true)}</td>
+      <td class="tr-right t-amber">${fmt(-prov, true)}</td>
+      <td class="tr-right ${avail >= 0 ? 't-green' : 't-red'}">${fmt(avail, true)}</td>
+      <td><span class="badge ${statusCls}">${statusLabel}</span></td>
+    </tr>`;
+  }).join('');
+
+  // Charts
+  destroyChart('cashVsAp');
+  destroyChart('priority');
+
+  charts.cashVsAp = new Chart(document.getElementById('chartCashVsAp'), {
+    type: 'bar',
+    data: {
+      labels: funds,
+      datasets: [
+        { label: 'Caixa', data: funds.map(f => cashByFund[f]), backgroundColor: '#2d5be3', borderRadius: 4 },
+        { label: 'AP Faturado', data: funds.map(f => billedByFund[f]), backgroundColor: '#c0341c', borderRadius: 4 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => x.dataset.label + ': ' + fmt(x.raw) } } },
+      scales: {
+        x: { ticks: { font: { family: 'DM Mono', size: 11 } } },
+        y: { ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k', font: { family: 'DM Mono', size: 10 } }, grid: { color: 'rgba(0,0,0,0.05)' } }
+      }
+    }
+  });
+
+  const prio = getPriorityTotals();
+  charts.priority = new Chart(document.getElementById('chartPriority'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Crítico', 'High', 'Médio', 'Baixo'],
+      datasets: [{ data: [prio.Critical, prio.High, prio.Medium, prio.Low], backgroundColor: ['#c0341c','#d4710a','#b08800','#2a6b35'], borderWidth: 2, borderColor: '#fff' }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { font: { family: 'DM Mono', size: 11 }, boxWidth: 10 } }, tooltip: { callbacks: { label: x => x.label + ': ' + fmt(x.raw) } } },
+      cutout: '60%'
+    }
+  });
+}
+
+// ─── AP TAB ──────────────────────────────────────────────────────────────────
+let chartApVendorInst = null;
+
+function renderAP() {
+  const ff = document.getElementById('apFundFilter').value;
+  const sf = document.getElementById('apStatusFilter').value;
+  const pf = document.getElementById('apPriorityFilter').value;
+
+  let rows = state.apRows.filter(r => {
+    if (ff !== 'all' && r.fund !== ff) return false;
+    if (sf !== 'all' && r.status !== sf) return false;
+    if (pf !== 'all' && r.priority !== pf) return false;
+    return true;
+  });
+
+  const total   = rows.reduce((s, r) => s + r.amount, 0);
+  const billed  = rows.filter(r => r.status === 'Faturado').reduce((s, r) => s + r.amount, 0);
+  const prov    = rows.filter(r => r.status !== 'Faturado').reduce((s, r) => s + r.amount, 0);
+
+  document.getElementById('apSummaryCards').innerHTML = `
+    <div class="metric-card"><div class="m-label">Total filtrado</div><div class="m-value red">${fmt(-total, true)}</div><div class="m-sub">${rows.length} registros</div></div>
+    <div class="metric-card"><div class="m-label">Faturado</div><div class="m-value red">${fmt(-billed, true)}</div><div class="m-sub">Vencido / a vencer</div></div>
+    <div class="metric-card"><div class="m-label">Provisão</div><div class="m-value amber">${fmt(-prov, true)}</div><div class="m-sub">Estimativa futura</div></div>
+  `;
+
+  // Vendor bar chart
+  const vendorMap = {};
+  rows.forEach(r => { vendorMap[r.vendor] = (vendorMap[r.vendor] || 0) + r.amount; });
+  const sorted = Object.entries(vendorMap).sort((a, b) => b[1] - a[1]).slice(0, 12);
+
+  if (chartApVendorInst) chartApVendorInst.destroy();
+  chartApVendorInst = new Chart(document.getElementById('chartApVendor'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(x => x[0].length > 24 ? x[0].slice(0, 24) + '…' : x[0]),
+      datasets: [{ label: 'Valor', data: sorted.map(x => x[1]), backgroundColor: '#2d5be3', borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => fmt(-x.raw, true) } } },
+      scales: {
+        x: { ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k', font: { family: 'DM Mono', size: 10 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+        y: { ticks: { font: { family: 'DM Mono', size: 10 } } }
+      }
+    }
+  });
+
+  // Table
+  const tbody = document.getElementById('apTableBody');
+  tbody.innerHTML = rows.slice(0, 60).map(r => `
+    <tr class="tr">
+      <td>${fundPill(r.fund)}</td>
+      <td style="font-size:11px;color:var(--ink-3)">${r.entity}</td>
+      <td style="font-size:11px">${r.vendor}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>${priorityBadge(r.priority)}</td>
+      <td class="tr-right t-red">${fmt(-r.amount, true)}</td>
+      <td style="font-size:11px;color:var(--ink-3)">${r.due || r.quarter || '—'}</td>
+    </tr>`).join('');
+}
+
+// ─── CASH TAB ────────────────────────────────────────────────────────────────
+function renderCash() {
+  const funds = ['Fund I','Fund II','Fund III','Fund IV'];
+  const fundCls = { 'Fund I':'f1','Fund II':'f2','Fund III':'f3','Fund IV':'f4' };
+
+  const tbody = document.getElementById('cashTableBody');
+  const rows = state.cashRows.filter(r => funds.includes(r.fund));
+  tbody.innerHTML = rows.map(r => `
+    <tr class="tr">
+      <td>${fundPill(r.fund)}</td>
+      <td><span class="badge b-fat" style="font-size:10px">${r.structure}</span></td>
+      <td style="font-family:'DM Mono';font-size:11px;color:var(--ink-3)">${r.account}</td>
+      <td style="font-size:11px">—</td>
+      <td class="tr-right ${r.balance < 0 ? 't-red' : r.balance < 5000 ? 't-amber' : 't-green'}">${fmt(r.balance, true)}</td>
+    </tr>`).join('');
+
+  // Fund total cards
+  const cashByFund = getCashByFund();
+  const totalsEl = document.getElementById('cashFundTotals');
+  totalsEl.innerHTML = funds.map(f => {
+    const total = cashByFund[f];
+    return `<div class="metric-card">
+      <div class="m-label">${f} — Total</div>
+      <div class="m-value ${total < 0 ? 'red' : total < 5000 ? 'amber' : ''}">${fmt(total, true)}</div>
+      <div class="m-sub">${state.cashRows.filter(r => r.fund === f).length} entidades</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── VENDORS TAB ─────────────────────────────────────────────────────────────
+let chartVendorInst = null;
+
+function renderVendors() {
+  const ff = document.getElementById('vendorFundFilter').value;
+  const vendors = getVendorTotals(ff);
+  const top = vendors.slice(0, 15);
+
+  if (chartVendorInst) chartVendorInst.destroy();
+  chartVendorInst = new Chart(document.getElementById('chartVendorRanking'), {
+    type: 'bar',
+    data: {
+      labels: top.map(v => v.name.length > 26 ? v.name.slice(0, 26) + '…' : v.name),
+      datasets: [
+        { label: 'Faturado', data: top.map(v => v.billed), backgroundColor: '#c0341c', borderRadius: [0,0,4,4] },
+        { label: 'Provisão',  data: top.map(v => v.prov),   backgroundColor: '#2d5be3', borderRadius: [4,4,0,0] },
+      ]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top', labels: { font: { family: 'DM Mono', size: 11 }, boxWidth: 10 } }, tooltip: { callbacks: { label: x => x.dataset.label + ': ' + fmt(x.raw) } } },
+      scales: {
+        x: { stacked: true, ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k', font: { family: 'DM Mono', size: 10 } }, grid: { color: 'rgba(0,0,0,0.05)' } },
+        y: { stacked: true, ticks: { font: { family: 'DM Mono', size: 10 } } }
+      }
+    }
+  });
+
+  const tbody = document.getElementById('vendorTableBody');
+  tbody.innerHTML = vendors.slice(0, 30).map((v, i) => `
+    <tr class="tr">
+      <td style="color:var(--ink-3);font-size:11px">${i + 1}</td>
+      <td style="font-size:12px">${v.name}</td>
+      <td class="tr-right t-red">${fmt(-v.billed, true)}</td>
+      <td class="tr-right t-amber">${fmt(-v.prov, true)}</td>
+      <td class="tr-right" style="font-weight:500">${fmt(-(v.billed + v.prov), true)}</td>
+      <td>${priorityBadge(v.priority)}</td>
+    </tr>`).join('');
+}
+
+// ─── TAB NAVIGATION ──────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  const tabs = ['overview','ap','cash','vendors'];
+  document.querySelectorAll('.nav-btn')[tabs.indexOf(name)].classList.add('active');
+}
+
+function destroyChart(key) {
+  if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+}
+</script>
+</body>
+</html>
